@@ -37,6 +37,8 @@ public:
 	int bumpFrames = 0;
 	Collision collisions[3];//collisions for floor, wall and roof
 	Vector3 angleMovement = Vector3Zero();//for the bump
+
+	bool falling;//if the car is falling to ignore gravitiy and change collision a bit
 	
 	double speed = 0, displaySpeed = 0;//first is in u/f(units/frame), second is in km/h
 	short int gear = 1;
@@ -114,7 +116,7 @@ public:
 		for (int i = 0; i < track.blocks.size(); i++)
 		{
 			block b = track.blocks[i];
-			if (Vector3DistanceSqr(sp.center, b.position) <= (b.size + 0.5) * (b.size + 0.5))
+			if (Vector3DistanceSqr(sp.center, b.position) <= (b.size + 0.5) * (b.size + 0.5) && b.placed)
 			{
 				float distToBlock = Vector3DistanceSqr(position, b.position);
 
@@ -315,7 +317,7 @@ public:
 
 		position = Vector3Add(position, Vector3Scale(forward, speed));
 
-		position = Vector3Add(position, { 0.0f, -0.1f, 0.0f });//hard coded gravity for now, will update when organizing the code
+		position = Vector3Add(position, { 0.0f, -0.01f, 0.0f });//hard coded gravity for now, will update when organizing the code
 
 		if (IsKeyPressed(KEY_SPACE))
 			position = Vector3Add(position, Vector3{ 0.0f, 2.3f, 0.0f });

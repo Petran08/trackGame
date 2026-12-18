@@ -10,30 +10,34 @@
 using namespace std;
 
 menu MainMenu, TrackSelectMenu, TrackEditMenu;
-menu currentMenu, prevMenu;
+menu currentMenu, menuQueue[10];
+unsigned short int currentMenuQID = 0;//holds the currentMenu queueID
 
 state currentState = state::MENU;
 
-std::string blockTypes[] = { "roadBlock", "roadBlockS"};
-
 Model blockModels[10];
 
+unsigned char trackGrid[200][20][200] = { 0 };//the grid for the track using 1 byte per grid(goes from 0-255, 255 diferent blocks with 0 as empty) 
+int gridLookup[200][20][200] = { -1 };//to quickly access the blocks in trackData.blocks
+
+
+//for the rpm indicator, positions and rotation
 float circleAngle = 90;
 
 Vector2 rec1P = Vector2{ 20, 113 }, rec1P2 = Vector2{ 20, 113 };
 Vector2 rec2P = Vector2{ 335, 62 }, rec2P2 = Vector2{ 335, 62 };
 Vector2 qcircP = Vector2{ 335, 111 };
 Vector2 ind = Vector2{ 1450, 820 };
-
+//the colors
 Color rec1c1 = BLACK, rec1c2 = BLACK, rec2c1 = BLACK, rec2c2 = BLACK, qcircc = BLACK;
-
+//the display rpm
 float displayRpm = 1000;
-
+//rpm indicator scale
 float scale = 0.4f;
-
+//rpm indicator textures
 Texture2D quarterCircle, indicator, rec1, rec2;
 Texture2D outline, inlineT;
-
+//fonts
 Font russo, jadrien;
 
 void updateRpmInd(int gear)
@@ -173,7 +177,7 @@ void drawSpeedGear(car aCar)
         DrawTextEx(jadrien, sp.str().c_str(), Vector2{ 73, 12 } + ind - Vector2{ 49, 0 }, 110, 1, WHITE);
 }
 
-void drawScreen(Camera3D camera, car aCar, trackData track, block temp)
+void drawScreen(Camera3D camera, car aCar, trackData track, block temp, int blockId)
 {
     stringstream deb;
 
@@ -200,12 +204,13 @@ void drawScreen(Camera3D camera, car aCar, trackData track, block temp)
 
     if(currentState == state::TRACK_EDIT)
     {
-        DrawModel(blockModels[temp.blockID], Vector3Add(temp.position, Vector3{ 0.0f, 0.01f, 0.0f }), 1.0f, Color{ 255, 255, 255, 100 });
+        DrawModel(blockModels[temp.blockID], Vector3Add(temp.position, Vector3{ 0.0f, 0.2f, 0.0f }), 1.0f, Color{ 255, 255, 255, 100 });
     }
 
     for (auto b : track.blocks)
     {
-        DrawModel(blockModels[b.blockID], b.position, 1.0f, WHITE);
+        if(b.placed)
+            DrawModel(blockModels[b.blockID], b.position, 1.0f, WHITE);
     }
 
     EndMode3D();
@@ -221,6 +226,8 @@ void drawScreen(Camera3D camera, car aCar, trackData track, block temp)
     deb << "\ndisplaySpeed: " << aCar.displaySpeed;
     deb << "\ngear: " << aCar.gear;
     deb << "\nrpm: " << aCar.rpm;
+    deb << "\n\nblocksSize: " << track.blocks.size();
+    deb << "\nblockID: " << blockId;
 
     DrawText(deb.str().c_str(), 50, 100, 25, DARKGREEN);
     DrawFPS(50, 50);
@@ -326,11 +333,12 @@ int main()
     camera.projection = CAMERA_PERSPECTIVE;
 
     cout << monitor << '\n' << height << '\n' << width << '\n' << vsync;
-    //block size 4 units
+    //block size 10 units
     car aCar;
 
     blockModels[0] = LoadModel("roadBlock.glb");
     blockModels[1] = LoadModel("roadBlockS.glb");
+    blockModels[2] = LoadModel("roadBlockSmallHill.glb");
 
 
     aCar.model = LoadModel("carModelB.glb");
@@ -344,7 +352,8 @@ int main()
     loadMenus();
 
     currentMenu = MainMenu;
-    prevMenu = currentMenu;
+    menuQueue[0] = MainMenu;
+    currentMenuQID = 0;
 
     std::string trackName = "01.trk";
 
@@ -353,7 +362,7 @@ int main()
 
     int blockId = 1;
 
-    block temp(blockTypes[blockId], Vector3{ 0, 0 , 0 }, 0, blockId, blockModels[blockId]);
+    block temp(Vector3{ 0, 0 , 0 }, 0, blockId, blockModels[blockId]);
 
     while (!WindowShouldClose())
     {
@@ -381,25 +390,27 @@ int main()
 
                     if (act == "openMenu")
                     {
-                        prevMenu = currentMenu;
+                        currentMenuQID++;
                         currentMenu = toOpn;
+                        menuQueue[currentMenuQID] = currentMenu;
                     }
                     else if (act == "playTrack")
                     {
                         currentState = state::TRACK;
-                        track.readTrackFile(trkName, blockModels);
+                        track.readTrackFile(trkName, blockModels, trackGrid, gridLookup);
                     }
                     else if (act == "editTrack")
                     {
                         currentState = state::TRACK_EDIT;
-                        track.readTrackFile(trkName, blockModels);
+                        track.readTrackFile(trkName, blockModels, trackGrid, gridLookup);
                         trackName = trkName;
                     }
                 }
             }
             if (IsKeyPressed(KEY_ESCAPE))
             {
-                currentMenu = prevMenu;
+                if (currentMenuQID > 0)
+                    currentMenu = menuQueue[--currentMenuQID];
             }
         }
 
@@ -408,23 +419,50 @@ int main()
             if (IsKeyPressed(KEY_ESCAPE))
             {
                 currentState = state::MENU;
-                currentMenu = TrackEditMenu;
-                track.saveTrackFile(trackName);
+                currentMenu = menuQueue[currentMenuQID];
+                track.saveTrackFile(trackName, trackGrid, gridLookup);
             }
 
-            int xMove = 20 * (IsKeyPressed(KEY_W) - IsKeyPressed(KEY_S));
-            int zMove = 20 * (IsKeyPressed(KEY_D) - IsKeyPressed(KEY_A));
+            if (IsKeyPressed(KEY_M))
+                blockId++;
+            if (IsKeyPressed(KEY_N))
+                blockId--;
+            temp.blockID = blockId;
+            temp.blockModel = blockModels[blockId];
+
+            int xMove = 10 * (IsKeyPressed(KEY_W) - IsKeyPressed(KEY_S));
+            float yMove = 2.5 * (IsKeyPressed(KEY_R) - IsKeyPressed(KEY_F));
+            int zMove = 10 * (IsKeyPressed(KEY_D) - IsKeyPressed(KEY_A));
 
             temp.position.x += xMove;
+            temp.position.y += yMove;
             temp.position.z += zMove;
 
+            if (temp.position.x < 0)
+                temp.position.x = 0;
+            if (temp.position.y < 0)
+                temp.position.y = 0;
+            if (temp.position.z < 0)
+                temp.position.z = 0;
+
             if (IsKeyPressed(KEY_ENTER))
-            {
+            {  
                 track.blocks.push_back(temp);
+                gridLookup[int(temp.position.x / 10)][int(temp.position.y / 2.5)][int(temp.position.z / 10)] = track.blocks.size() - 1;
+                trackGrid[int(temp.position.x / 10)][int(temp.position.y / 2.5)][int(temp.position.z / 10)] = temp.blockID;
+            }
+            else if (IsKeyPressed(KEY_DELETE))
+            {
+                if (trackGrid[int(temp.position.x / 10)][int(temp.position.y / 2.5)][int(temp.position.z / 10)] != 0)
+                {
+                    track.blocks[gridLookup[int(temp.position.x / 10)][int(temp.position.y / 2.5)][int(temp.position.z / 10)]].placed = false;
+                    trackGrid[int(temp.position.x / 10)][int(temp.position.y / 2.5)][int(temp.position.z / 10)] = 0;
+                    gridLookup[int(temp.position.x / 10)][int(temp.position.y / 2.5)][int(temp.position.z / 10)] = -1;
+                }
             }
 
             aCar.updatePhysics(camera, track, currentState);
-            drawScreen(camera, aCar, track, temp);
+            drawScreen(camera, aCar, track, temp, blockId);
         }
 
         if(currentState == state::TRACK)
@@ -432,11 +470,11 @@ int main()
             if (IsKeyPressed(KEY_ESCAPE))
             {
                 currentState = state::MENU;
-                currentMenu = TrackSelectMenu;
+                currentMenu = menuQueue[currentMenuQID];
             }
 
             aCar.updatePhysics(camera, track, currentState);
-            drawScreen(camera, aCar, track, temp);
+            drawScreen(camera, aCar, track, temp, blockId);
         }
 
     }
