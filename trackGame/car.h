@@ -158,7 +158,7 @@ public:
 
 		for (int i = 0; i < collisionSpheres.size(); i++)
 		{
-			float pushDist;
+			float pushDist = 0;
 			int blcId;
 			if (collisionCheck(track, i, normal, pushDist, blcId))
 			{
