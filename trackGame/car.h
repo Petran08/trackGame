@@ -16,7 +16,10 @@ enum class state {
 
 struct Sphere {
 	Vector3 center = Vector3Zero(), localCenter;
-	float radius;
+	float radius, collisionRadius;//collisionRadius will be used later when calculating the suspension position
+	int blockIdCol;
+	bool touching;
+	float pushDist;
 };
 
 struct Collision {
@@ -39,6 +42,7 @@ public:
 	Vector3 angleMovement = Vector3Zero();//for the bump
 
 	bool falling;//if the car is falling to ignore gravitiy and change collision a bit
+	int fallFramesCounter = 0;//if falling for 20 frames, the make falling true
 	
 	double speed = 0, displaySpeed = 0;//first is in u/f(units/frame), second is in km/h
 	short int gear = 1;
@@ -53,6 +57,7 @@ public:
 	car() {
 		Sphere temp;
 		temp.radius = 0.19f;
+		temp.collisionRadius = 0.35f;
 		temp.localCenter = Vector3{ 0.8f, 0.1f, 0.4f };
 		temp.center = Vector3{ 0.8f, 0.1f, 0.4f };
 		collisionSpheres.push_back(temp);
@@ -113,6 +118,7 @@ public:
 		float dist = 10000.0f, pushDistT;
 		Vector3 normalT = up;
 		Sphere sp = collisionSpheres[sphereId];
+		collisionSpheres[sphereId].touching = false;
 		for (int i = 0; i < track.blocks.size(); i++)
 		{
 			block b = track.blocks[i];
@@ -122,10 +128,12 @@ public:
 
 				Matrix transform = MatrixTranslate(b.position.x, b.position.y, b.position.z);
 
-				bool hit = CheckCollisionSphereMesh(sp.center, sp.radius, position, b.blockModel.meshes[0], transform, normalT, pushDistT);
+				bool hit = CheckCollisionSphereMesh(sp.center, sp.radius, sp.collisionRadius, position, b.blockModel.meshes[0], transform, normalT, pushDistT);
 
 				if (hit)
 				{
+					collisionSpheres[sphereId].blockIdCol = b.blockID;
+					collisionSpheres[sphereId].touching = true;
 					collided = true;
 					if (distToBlock < dist)
 					{
@@ -158,16 +166,16 @@ public:
 				spheresTouch++;
 				if (pushDist > maxPushDist)
 					maxPushDist = pushDist;
-				std::cout << "normal: " << normal.x << ' ' << normal.y << ' ' << normal.z << " wheel: " << i << '\n';
 			}
+			collisionSpheres[i].pushDist = pushDist;
 		}
 		if (spheresTouch != 0)
 			averageNormal = Vector3{ averageNormal.x / spheresTouch, averageNormal.y / spheresTouch , averageNormal.z / spheresTouch };
 		else
 			averageNormal = up;
 
-		std::cout << "averageNormal: " << averageNormal.x << ' ' << averageNormal.y << ' ' << averageNormal.z << '\n';
-		std::cout << "pushDist: " << maxPushDist << "\n\n";
+		//std::cout << "averageNormal: " << averageNormal.x << ' ' << averageNormal.y << ' ' << averageNormal.z << '\n';
+		//td::cout << "pushDist: " << maxPushDist << "\n\n";
 
 		position = Vector3Add(position, Vector3Scale(averageNormal, maxPushDist));
 
@@ -175,7 +183,10 @@ public:
 
 		if (bumpFrames == 0 && Vector3Angle(up, averageNormal) > 0.01f)
 		{
-			bumpFrames = 20;//16 to match, 4 to overshoot a little
+			if (falling)
+				bumpFrames = 20;//16 to match, 4 to overshoot a little
+			else
+				bumpFrames = 2;//2 to match
 			targetNormal = averageNormal;
 
 			//calculate the angles i need to apply to the car
@@ -186,11 +197,17 @@ public:
 
 				angleMovement.z = (SignedAngle(up, forwardProjection, right)) / 16.0f;
 
+				if (!falling)
+					angleMovement.z *= 8.0f;
+
 				angleMovement.z *= -1;
 
 				Vector3 rightProjection = ProjectVectorOntoPlane(targetNormal, forward);//project target normal on right-up plane and calculate the angle needed for movement
 
 				angleMovement.x = (SignedAngle(up, rightProjection, forward)) / 16.0f;
+
+				if (!falling)
+					angleMovement.x *= 8.0f;
 
 				angleMovement.x *= -1;
 				
@@ -211,6 +228,20 @@ public:
 		{
 			bumpFrames--;
 			angle = Vector3Subtract(angle, angleMovement);
+		}
+
+		if (spheresTouch == 0)
+		{
+			fallFramesCounter++;
+			if(fallFramesCounter >= 20)
+			{
+				falling = true;
+			}
+		}
+		else
+		{
+			fallFramesCounter = 0;
+			falling = false;
 		}
 		
 	}
@@ -316,12 +347,12 @@ public:
 		}
 
 		position = Vector3Add(position, Vector3Scale(forward, speed));
-
-		position = Vector3Add(position, { 0.0f, -0.01f, 0.0f });//hard coded gravity for now, will update when organizing the code
+		if(falling)
+			position = Vector3Add(position, { 0.0f, -0.1f, 0.0f });//hard coded gravity for now, will update when organizing the code
 
 		if (IsKeyPressed(KEY_SPACE))
-			position = Vector3Add(position, Vector3{ 0.0f, 2.3f, 0.0f });
-		
+			position = Vector3Add(position, Vector3{ 0.0f, 2.49821f, 0.0f });
+
 		updateCollision(track);
 
 		newCarAxisUpdate();

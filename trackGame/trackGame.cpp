@@ -197,7 +197,10 @@ void drawScreen(Camera3D camera, car aCar, trackData track, block temp, int bloc
 
     for(auto s : aCar.collisionSpheres)
     {
-        DrawSphere(s.center, s.radius, GREEN);
+        if(s.touching)
+            DrawSphere(s.center, s.radius, s.blockIdCol == 3 ? RED : GREEN);
+        else
+            DrawSphere(s.center, s.radius, s.blockIdCol == 3 ? Color{100, 0, 0, 255} : DARKGREEN);
     }
     
     DrawModel(aCar.model, aCar.position, 1.0f, WHITE);
@@ -210,7 +213,10 @@ void drawScreen(Camera3D camera, car aCar, trackData track, block temp, int bloc
     for (auto b : track.blocks)
     {
         if(b.placed)
-            DrawModel(blockModels[b.blockID], b.position, 1.0f, WHITE);
+            if(b.blockID == 3)
+                DrawModel(blockModels[b.blockID], b.position, 1.0f, RED);
+            else
+                DrawModel(blockModels[b.blockID], b.position, 1.0f, WHITE);
     }
 
     EndMode3D();
@@ -226,6 +232,9 @@ void drawScreen(Camera3D camera, car aCar, trackData track, block temp, int bloc
     deb << "\ndisplaySpeed: " << aCar.displaySpeed;
     deb << "\ngear: " << aCar.gear;
     deb << "\nrpm: " << aCar.rpm;
+    deb << "\nfalling: " << aCar.falling;
+    deb << "\nfallFramesCounter: " << aCar.fallFramesCounter;
+    deb << "\npushDists: " << aCar.collisionSpheres[0].pushDist << " " << aCar.collisionSpheres[1].pushDist << " " << aCar.collisionSpheres[2].pushDist << " " << aCar.collisionSpheres[3].pushDist;
     deb << "\n\nblocksSize: " << track.blocks.size();
     deb << "\nblockID: " << blockId;
 
@@ -339,6 +348,7 @@ int main()
     blockModels[0] = LoadModel("roadBlock.glb");
     blockModels[1] = LoadModel("roadBlockS.glb");
     blockModels[2] = LoadModel("roadBlockSmallHill.glb");
+    blockModels[3] = LoadModel("roadBlockSmallStoH.glb");
 
 
     aCar.model = LoadModel("carModelB.glb");
@@ -366,6 +376,11 @@ int main()
 
     while (!WindowShouldClose())
     {
+        if (IsKeyPressed(KEY_V))
+            SetTargetFPS(5);
+        if (IsKeyPressed(KEY_B))
+            SetTargetFPS(100);
+
         if (IsKeyPressed(KEY_F11))
         {
             ToggleFullscreen();

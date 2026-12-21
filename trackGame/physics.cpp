@@ -4,7 +4,7 @@
 #include <raylib.h>
 #include <raymath.h>
 
-bool CheckCollisionSphereMesh(Vector3 center, float radius, Vector3 carPos,  Mesh mesh, Matrix transform, Vector3& normals, float& pushDist)
+bool CheckCollisionSphereMesh(Vector3 center, float radius, float colRadius, Vector3 carPos,  Mesh mesh, Matrix transform, Vector3& normals, float& pushDist)
 {
 	bool collided = false;
 
@@ -32,7 +32,7 @@ bool CheckCollisionSphereMesh(Vector3 center, float radius, Vector3 carPos,  Mes
 			b = Vector3Transform(b, transform);
 			c = Vector3Transform(c, transform);
 
-			if (checkCollisionSphereTriangle(center, radius, a, b, c, closestPoint))//check collision
+			if (checkCollisionSphereTriangle(center, colRadius, a, b, c, closestPoint))//check collision
 			{
 				collided = true;//collided
 				col.direction = Vector3Normalize(Vector3Subtract(closestPoint, center));//have the direction to the closest point(normalized)
@@ -50,12 +50,13 @@ bool CheckCollisionSphereMesh(Vector3 center, float radius, Vector3 carPos,  Mes
 
 				// keep the normal most aligned with the push direction
 				//float alignment = Vector3DotProduct(normal, pushDirection);
-				float triangleHeight = (a.y + b.y, +c.y) / 3;
+				float triangleHeight = (a.y + b.y + c.y) / 3;
 				if (triangleHeight > maxHeight)
 				{
 					normals = normal;
 					maxHeight = triangleHeight;
-					pushDist = abs(radius - Vector3Distance(center, closestPoint));
+					pushDist = radius - Vector3Distance(center, closestPoint);
+
 				}
 			}
 		}
@@ -71,7 +72,7 @@ bool CheckCollisionSphereMesh(Vector3 center, float radius, Vector3 carPos,  Mes
 
 
 
-			if (checkCollisionSphereTriangle(center, radius, a, b, c, closestPoint))
+			if (checkCollisionSphereTriangle(center, colRadius, a, b, c, closestPoint))
 			{
 				collided = true;
 				col.direction = Vector3Normalize(Vector3Subtract(closestPoint, center));
@@ -89,12 +90,13 @@ bool CheckCollisionSphereMesh(Vector3 center, float radius, Vector3 carPos,  Mes
 				}
 
 				// keep the normal most aligned with the push direction
-				float triangleHeight = (a.y + b.y, +c.y) / 3;
+				float triangleHeight = (a.y + b.y + c.y) / 3;
 				if (triangleHeight > maxHeight)
 				{
 					normals = normal;
 					maxHeight = triangleHeight;
-					pushDist = abs(radius - Vector3Distance(center, closestPoint));
+					pushDist = radius - Vector3Distance(center, closestPoint);
+
 				}
 			}
 		}
