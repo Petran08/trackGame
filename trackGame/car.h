@@ -48,7 +48,7 @@ public:
 	short int gear = 1;
 	float rpm = 0;
 	int accelCooldown = 0;//cooldown for accelerating after gear change
-	float rpmAccel[8] = {-2.5f, 6.0f, 4.0f, 3.0f, 2.0f, 1.0f, 0.4f, 0.2f};//R 1 2 3 4 5 6 7
+	float rpmAccel[8] = {-2.5f, 10.0f, 6.0f, 4.0f, 2.5f, 1.0f, 0.8f, 0.6f};//R 1 2 3 4 5 6 7
 	float minSpeed[8] = { 0.0f, 0.0f, 150.0f, 300.0f, 450.0f, 600.0f, 750.0f, 900.0f };//R 1 2 3 4 5 6 7
 	
 	Model model;
@@ -70,6 +70,36 @@ public:
 		temp.localCenter = Vector3{ -0.8f, 0.1f, -0.4f };
 		temp.center = Vector3{ -0.8f, 0.1f, -0.4f };
 		collisionSpheres.push_back(temp);
+	}
+
+	void resetCar()
+	{
+		position = Vector3{ 0.0f, 3.0f, 0.0f };
+		angle = Vector3Zero();
+		oldAngle = Vector3Zero();
+		up = { 0.0f, 1.0f, 0.0f }, right = { 0.0f, 0.0f, 1.0f }, forward = { 1.0f, 0.0f, 0.0f };
+		collisionSpheres.clear();
+		Sphere temp;
+		temp.radius = 0.19f;
+		temp.collisionRadius = 0.35f;
+		temp.localCenter = Vector3{ 0.8f, 0.1f, 0.4f };
+		temp.center = Vector3{ 0.8f, 0.1f, 0.4f };
+		collisionSpheres.push_back(temp);
+		temp.localCenter = Vector3{ 0.8f, 0.1f, -0.4f };
+		temp.center = Vector3{ 0.8f, 0.1f, -0.4f };
+		collisionSpheres.push_back(temp);
+		temp.localCenter = Vector3{ -0.8f, 0.1f, 0.4f };
+		temp.center = Vector3{ -0.8f, 0.1f, 0.4f };
+		collisionSpheres.push_back(temp);
+		temp.localCenter = Vector3{ -0.8f, 0.1f, -0.4f };
+		temp.center = Vector3{ -0.8f, 0.1f, -0.4f };
+		collisionSpheres.push_back(temp);
+		gear = 0;
+		rpm = 0;
+		fallFramesCounter = 0;
+		falling = false;
+		bumpFrames = 0;
+		targetAngleY = 0.0f;
 	}
 	
 	/*void updateCollisionSpheresPos()
@@ -112,11 +142,11 @@ public:
 		right = Vector3RotateByAxisAngle(right, forward, angle.x - oldAngle.x);
 	}
 	
-	bool collisionCheck(trackData track, short int sphereId, Vector3& normal, float& pushDist, int& blockId)
+	bool collisionCheck(trackData track, short int sphereId, Vector3& normal, float& pushDist, int& blockId, Vector3& pushNormal)
 	{
 		bool collided = false;
 		float dist = 10000.0f, pushDistT;
-		Vector3 normalT = up;
+		Vector3 normalT = up, pushN = up;
 		Sphere sp = collisionSpheres[sphereId];
 		collisionSpheres[sphereId].touching = false;
 		for (int i = 0; i < track.blocks.size(); i++)
@@ -128,7 +158,7 @@ public:
 
 				Matrix transform = MatrixTranslate(b.position.x, b.position.y, b.position.z);
 
-				bool hit = CheckCollisionSphereMesh(sp.center, sp.radius, sp.collisionRadius, position, b.blockModel.meshes[0], transform, normalT, pushDistT);
+				bool hit = CheckCollisionSphereMesh(sp.center, sp.radius, sp.collisionRadius, position, b.blockModel.meshes[0], transform, normalT, pushDistT, pushN);
 
 				if (hit)
 				{
@@ -140,6 +170,7 @@ public:
 						dist = distToBlock;
 						normal = normalT;
 						pushDist = pushDistT;
+						pushNormal = pushN;
 						blockId = i;
 					}
 					//std::cout << "wheel " << sphereId << " hit with block at : " << b.position.x << ' ' << b.position.y << ' ' << b.position.z << '\n';
@@ -152,7 +183,7 @@ public:
 
 	void updateCollision(trackData track)
 	{
-		Vector3 normal = up, averageNormal = Vector3Zero();
+		Vector3 normal = up, averageNormal = Vector3Zero(), pushNormal;
 		float spheresTouch = 0;
 		float maxPushDist = 0;
 
@@ -160,7 +191,7 @@ public:
 		{
 			float pushDist = 0;
 			int blcId;
-			if (collisionCheck(track, i, normal, pushDist, blcId))
+			if (collisionCheck(track, i, normal, pushDist, blcId, pushNormal))
 			{
 				averageNormal = Vector3Add(averageNormal, normal);
 				spheresTouch++;
@@ -177,7 +208,7 @@ public:
 		//std::cout << "averageNormal: " << averageNormal.x << ' ' << averageNormal.y << ' ' << averageNormal.z << '\n';
 		//td::cout << "pushDist: " << maxPushDist << "\n\n";
 
-		position = Vector3Add(position, Vector3Scale(averageNormal, maxPushDist));
+		position = Vector3Add(position, Vector3Scale(pushNormal, maxPushDist));
 
 		//moving the car so up becomes averageNormal
 
@@ -270,6 +301,8 @@ public:
 			if (gear == 0)//if pressing forward in reverse gear, apply a quick accel to get fast in 1st gear
 				rpm += rpmAccel[1] * 3;
 			else if (accelCooldown == 0)//if in 1st - 7th gear, and no accel cooldown
+				if (gear > 5 && targetAngleY != angle.y)//when in 6th or 7th gear and steering
+					rpm += rpmAccel[gear] * 2;//apply an acceleration boost, to make driving at high speed less press forward and a bit more risky
 				rpm += rpmAccel[gear];//accelerate depending on the gear(the higher the worst the acceleration)
 		}
 		else if (rpm > 0.0f)//if not pressing up, to decelerate
@@ -352,6 +385,9 @@ public:
 
 		if (IsKeyPressed(KEY_SPACE))
 			position = Vector3Add(position, Vector3{ 0.0f, 2.49821f, 0.0f });
+
+		if (IsKeyPressed(KEY_BACKSPACE))
+			resetCar();
 
 		updateCollision(track);
 

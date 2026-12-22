@@ -4,7 +4,7 @@
 #include <raylib.h>
 #include <raymath.h>
 
-bool CheckCollisionSphereMesh(Vector3 center, float radius, float colRadius, Vector3 carPos,  Mesh mesh, Matrix transform, Vector3& normals, float& pushDist)
+bool CheckCollisionSphereMesh(Vector3 center, float radius, float colRadius, Vector3 carPos,  Mesh mesh, Matrix transform, Vector3& normals, float& pushDist, Vector3& pushNormal)
 {
 	bool collided = false;
 
@@ -56,6 +56,11 @@ bool CheckCollisionSphereMesh(Vector3 center, float radius, float colRadius, Vec
 					normals = normal;
 					maxHeight = triangleHeight;
 					pushDist = radius - Vector3Distance(center, closestPoint);
+					pushNormal = Vector3Subtract(center, closestPoint);
+					if (Vector3LengthSqr(pushDirection) > 0.000001f)
+						pushNormal = Vector3Normalize(pushNormal);
+					else
+						pushNormal = normals;
 
 				}
 			}
@@ -96,7 +101,11 @@ bool CheckCollisionSphereMesh(Vector3 center, float radius, float colRadius, Vec
 					normals = normal;
 					maxHeight = triangleHeight;
 					pushDist = radius - Vector3Distance(center, closestPoint);
-
+					pushNormal = Vector3Subtract(center, closestPoint);
+					if (Vector3LengthSqr(pushDirection) > 0.000001f)
+						pushNormal = Vector3Normalize(pushNormal);
+					else
+						pushNormal = normals;
 				}
 			}
 		}
