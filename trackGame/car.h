@@ -100,6 +100,7 @@ public:
 		falling = false;
 		bumpFrames = 0;
 		targetAngleY = 0.0f;
+		accelCooldown = 0;
 	}
 	
 	/*void updateCollisionSpheresPos()
@@ -183,7 +184,7 @@ public:
 
 	void updateCollision(trackData track)
 	{
-		Vector3 normal = up, averageNormal = Vector3Zero(), pushNormal;
+		Vector3 normal = up, averageNormal = Vector3Zero(), pushNormal = up, pushN = up;
 		float spheresTouch = 0;
 		float maxPushDist = 0;
 
@@ -191,12 +192,15 @@ public:
 		{
 			float pushDist = 0;
 			int blcId;
-			if (collisionCheck(track, i, normal, pushDist, blcId, pushNormal))
+			if (collisionCheck(track, i, normal, pushDist, blcId, pushN))
 			{
 				averageNormal = Vector3Add(averageNormal, normal);
 				spheresTouch++;
 				if (pushDist > maxPushDist)
+				{
 					maxPushDist = pushDist;
+					pushNormal = pushN;
+				}
 			}
 			collisionSpheres[i].pushDist = pushDist;
 		}
@@ -301,9 +305,12 @@ public:
 			if (gear == 0)//if pressing forward in reverse gear, apply a quick accel to get fast in 1st gear
 				rpm += rpmAccel[1] * 3;
 			else if (accelCooldown == 0)//if in 1st - 7th gear, and no accel cooldown
+			{
 				if (gear > 5 && targetAngleY != angle.y)//when in 6th or 7th gear and steering
 					rpm += rpmAccel[gear] * 2;//apply an acceleration boost, to make driving at high speed less press forward and a bit more risky
-				rpm += rpmAccel[gear];//accelerate depending on the gear(the higher the worst the acceleration)
+				else
+					rpm += rpmAccel[gear];//accelerate depending on the gear(the higher the worst the acceleration)
+			}
 		}
 		else if (rpm > 0.0f)//if not pressing up, to decelerate
 		{
