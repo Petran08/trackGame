@@ -198,9 +198,9 @@ void drawScreen(Camera3D camera, car aCar, trackData track, block temp, int bloc
     for(auto s : aCar.collisionSpheres)
     {
         if(s.touching)
-            DrawSphere(s.center, s.radius, s.blockIdCol == 3 ? RED : GREEN);
+            DrawSphere(s.center, s.radius, s.blockIdCol > 1 ? RED : GREEN);
         else
-            DrawSphere(s.center, s.radius, s.blockIdCol == 3 ? Color{100, 0, 0, 255} : DARKGREEN);
+            DrawSphere(s.center, s.radius, s.blockIdCol > 1 ? Color{100, 0, 0, 255} : DARKGREEN);
     }
     
     DrawModel(aCar.model, aCar.position, 1.0f, WHITE);
@@ -213,7 +213,7 @@ void drawScreen(Camera3D camera, car aCar, trackData track, block temp, int bloc
     for (auto b : track.blocks)
     {
         if(b.placed)
-            if(b.blockID == 3)
+            if(b.blockID > 1)
                 DrawModel(blockModels[b.blockID], b.position, 1.0f, RED);
             else
                 DrawModel(blockModels[b.blockID], b.position, 1.0f, WHITE);
@@ -347,8 +347,9 @@ int main()
 
     blockModels[0] = LoadModel("roadBlock.glb");
     blockModels[1] = LoadModel("roadBlockS.glb");
-    blockModels[2] = LoadModel("roadBlockSmallHill.glb");
-    blockModels[3] = LoadModel("roadBlockSmallStoH.glb");
+    blockModels[2] = LoadModel("roadBlockSmallStoH.glb");
+    blockModels[3] = LoadModel("roadBlockHill.glb");
+    blockModels[4] = LoadModel("roadBlockSmallHtoS.glb");
 
 
     aCar.model = LoadModel("carModelB.glb");

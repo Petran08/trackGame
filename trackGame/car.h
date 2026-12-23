@@ -336,7 +336,7 @@ public:
 			if (gear == 0 && rpm > -3000.0f)//if in reverse and slower than 150 backwards speed(-3000 rpm) accelerate backwards
 				rpm += rpmAccel[gear];
 			else if (gear != 0)//if not in reverse and braking, decelerate faster than the backwards acceleration
-				rpm += rpmAccel[0] * 2.5f;
+				rpm += rpmAccel[0] * 4.1f;
 		}
 		else if (gear == 0)//if not pressing down and in gear 0
 		{
