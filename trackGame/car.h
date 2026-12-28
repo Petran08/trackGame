@@ -14,6 +14,13 @@ enum class state {
 	TRACK
 };
 
+struct Skidmark
+{
+	Vector3 start;
+	Vector3 end;
+	Color color;
+};
+
 struct Sphere {
 	Vector3 center = Vector3Zero(), localCenter;
 	float radius, collisionRadius;//collisionRadius will be used later when calculating the suspension position
@@ -35,6 +42,8 @@ public:
 	Vector3 angle = Vector3Zero(), oldAngle = Vector3Zero();
 	float targetAngleY = 0.0f;
 	Vector3 up = { 0.0f, 1.0f, 0.0f }, right = { 0.0f, 0.0f, 1.0f }, forward = {1.0f, 0.0f, 0.0f};
+	float lateralSpeed = 0.0f;
+	float steeringHold = 0.0f;
 	
 	Vector3 targetNormal = Vector3Zero();
 	int bumpFrames = 0;
@@ -48,9 +57,20 @@ public:
 	short int gear = 1;
 	float rpm = 0;
 	int accelCooldown = 0;//cooldown for accelerating after gear change
-	float rpmAccel[8] = {-2.5f, 10.0f, 6.0f, 4.0f, 2.5f, 1.0f, 0.8f, 0.6f};//R 1 2 3 4 5 6 7
+	float rpmAccel[8] = {-3.5f, 10.0f, 6.0f, 4.0f, 2.5f, 1.0f, 0.8f, 0.6f};//R 1 2 3 4 5 6 7
 	float minSpeed[8] = { 0.0f, 0.0f, 150.0f, 300.0f, 450.0f, 600.0f, 750.0f, 900.0f };//R 1 2 3 4 5 6 7
 	
+	std::vector<Skidmark> skidmarks;
+
+	Vector3 previousLeft;
+	Vector3 previousRight;
+	Vector3 previousFrontLeft;
+	Vector3 previousFrontRight;
+
+	bool wasSliding = false;
+
+	float trnAmnt;
+
 	Model model;
 	std::vector<Sphere> collisionSpheres;
 
@@ -94,13 +114,15 @@ public:
 		temp.localCenter = Vector3{ -0.8f, 0.1f, -0.4f };
 		temp.center = Vector3{ -0.8f, 0.1f, -0.4f };
 		collisionSpheres.push_back(temp);
-		gear = 0;
+		gear = 1;
 		rpm = 0;
 		fallFramesCounter = 0;
 		falling = false;
 		bumpFrames = 0;
 		targetAngleY = 0.0f;
 		accelCooldown = 0;
+		lateralSpeed = 0;
+		skidmarks.clear();
 	}
 	
 	/*void updateCollisionSpheresPos()
@@ -336,7 +358,7 @@ public:
 			if (gear == 0 && rpm > -3000.0f)//if in reverse and slower than 150 backwards speed(-3000 rpm) accelerate backwards
 				rpm += rpmAccel[gear];
 			else if (gear != 0)//if not in reverse and braking, decelerate faster than the backwards acceleration
-				rpm += rpmAccel[0] * 4.1f;
+				rpm += rpmAccel[0] * 2.9f;
 		}
 		else if (gear == 0)//if not pressing down and in gear 0
 		{
@@ -386,7 +408,43 @@ public:
 			angle.z += speed / abs(speed) * DEG2RAD * 0.5 * (-IsKeyDown(KEY_T) + IsKeyDown(KEY_G));
 		}
 
+		
+		float turnAmount = angle.y - oldAngle.y;
+
+		trnAmnt = turnAmount;
+
+		float steeringInput = -IsKeyDown(KEY_RIGHT) + IsKeyDown(KEY_LEFT);
+
+		if (fabsf(steeringInput) > 0.0f)
+			steeringHold += 0.01f;
+		else
+			steeringHold = 0.0f;
+
+		steeringHold = min(steeringHold, 1.0f);
+
+		float slideFactor = steeringHold;
+
+		lateralSpeed += speed * sinf(turnAmount) * slideFactor;
+
+		//hard coded for now
+		float lateralGrip = 0.017f;//dirt? grip
+
+		lateralGrip = 0.30f;//road grip
+
+		// Road grip reduces sideways movement
+		lateralSpeed *= 1 - lateralGrip;
+
+		if (abs(lateralSpeed) <= 1e-4)
+			lateralSpeed = 0;
+
+		bool isSliding = fabsf(lateralSpeed) >= 0.02f;
+
+		// Forward movement
 		position = Vector3Add(position, Vector3Scale(forward, speed));
+
+		// Sideways movement
+		position = Vector3Add(position, Vector3Scale(right, lateralSpeed));
+
 		if(falling)
 			position = Vector3Add(position, { 0.0f, -0.1f, 0.0f });//hard coded gravity for now, will update when organizing the code
 
@@ -399,6 +457,50 @@ public:
 		updateCollision(track);
 
 		newCarAxisUpdate();
+
+		// Rear wheel positions
+		Vector3 leftWheel = Vector3Add(
+			Vector3Subtract(position, Vector3Scale(forward, 1.0f)),
+			Vector3Add(Vector3Scale(right, -0.6f), Vector3Scale(up, 0.02f))
+		);
+
+		Vector3 rightWheel = Vector3Add(
+			Vector3Subtract(position, Vector3Scale(forward, 1.0f)),
+			Vector3Add(Vector3Scale(right, 0.6f), Vector3Scale(up, 0.02f))
+		);
+
+		// Front wheel positions
+		Vector3 frontLeft = Vector3Add(
+			Vector3Add(position, Vector3Scale(forward, 1.0f)),
+			Vector3Add(Vector3Scale(right, -0.6f), Vector3Scale(up, 0.02f))
+		);
+
+		Vector3 frontRight = Vector3Add(
+			Vector3Add(position, Vector3Scale(forward, 1.0f)),
+			Vector3Add(Vector3Scale(right, 0.6f), Vector3Scale(up, 0.02f))
+		);
+
+		if (isSliding)
+		{
+			if (wasSliding && fallFramesCounter == 0)
+			{
+				// Rear tires
+				skidmarks.push_back({ previousLeft, leftWheel, DARKGRAY });
+				skidmarks.push_back({ previousRight, rightWheel, DARKGRAY });
+
+				// Front tires
+				skidmarks.push_back({ previousFrontLeft, frontLeft, GRAY });
+				skidmarks.push_back({ previousFrontRight, frontRight, GRAY });
+			}
+
+			previousLeft = leftWheel;
+			previousRight = rightWheel;
+
+			previousFrontLeft = frontLeft;
+			previousFrontRight = frontRight;
+		}
+
+		wasSliding = isSliding;
 
 		updateCollisionSpheresPos();
 

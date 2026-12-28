@@ -219,6 +219,11 @@ void drawScreen(Camera3D camera, car aCar, trackData track, block temp, int bloc
                 DrawModel(blockModels[b.blockID], b.position, 1.0f, WHITE);
     }
 
+    for (const Skidmark& mark : aCar.skidmarks)
+    {
+        DrawLine3D(mark.start, mark.end, mark.color);
+    }
+
     EndMode3D();
 
     deb << "Angle: " << aCar.angle.x << " " << aCar.angle.y << " " << aCar.angle.z;
@@ -228,6 +233,8 @@ void drawScreen(Camera3D camera, car aCar, trackData track, block temp, int bloc
     deb << "\nUp: " << aCar.up.x << ' ' << aCar.up.y << ' ' << aCar.up.z;
     deb << "\nright: " << aCar.right.x << ' ' << aCar.right.y << ' ' << aCar.right.z;
     deb << "\nforward: " << aCar.forward.x << ' ' << aCar.forward.y << ' ' << aCar.forward.z;
+    deb << "\nlateralSpeed: " << aCar.lateralSpeed;
+    deb << "\nturnAmount: " << aCar.trnAmnt;
     deb << "\n\nSpeed: " << aCar.speed;
     deb << "\ndisplaySpeed: " << aCar.displaySpeed;
     deb << "\ngear: " << aCar.gear;
