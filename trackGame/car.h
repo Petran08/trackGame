@@ -8,6 +8,15 @@
 #include "trackData.h"
 #include <vector>
 
+enum class actions {
+	ACCEL,
+	BRAKE,
+	STEER,
+	RESPAWN,
+	RESTART,
+	MENU
+};
+
 enum class state {
 	MENU,
 	TRACK_EDIT,
@@ -71,6 +80,8 @@ public:
 
 	float trnAmnt;
 
+	float actionArray[10] = { 0 };
+
 	Model model;
 	std::vector<Sphere> collisionSpheres;
 
@@ -122,7 +133,8 @@ public:
 		targetAngleY = 0.0f;
 		accelCooldown = 0;
 		lateralSpeed = 0;
-		skidmarks.clear();
+		skidmarks.clear();	
+		wasSliding = false;
 	}
 	
 	/*void updateCollisionSpheresPos()
@@ -322,7 +334,7 @@ public:
 		if (gear == 0 && rpm >= 0.0f)//going from reverse to first gear
 			gear = 1;
 
-		if (IsKeyDown(KEY_UP))//if accelerating
+		if (actionArray[int(actions::ACCEL)])//if accelerating
 		{
 			if (gear == 0)//if pressing forward in reverse gear, apply a quick accel to get fast in 1st gear
 				rpm += rpmAccel[1] * 3;
@@ -338,7 +350,7 @@ public:
 		{
 			rpm -= rpmAccel[gear] + 1.0f;//decelerate slightly quicker than accelerating
 		}
-		else if (rpm < 0.0f && !IsKeyDown(KEY_DOWN) && gear > 0)//if rpm is negative try to get it to 0, when not braking(get the car to the minimum speed of the gear)(if gear 0, that means the car will accelerate backwards when not holding down, so we avoid it)
+		else if (rpm < 0.0f && !actionArray[int(actions::BRAKE)] && gear > 0)//if rpm is negative try to get it to 0, when not braking(get the car to the minimum speed of the gear)(if gear 0, that means the car will accelerate backwards when not holding down, so we avoid it)
 		{
 			if (rpm > -rpmAccel[gear])//if rpm close to 0, just make it 0
 				rpm = 0.0f;
@@ -349,7 +361,7 @@ public:
 		if (accelCooldown > 0)
 			accelCooldown--;
 
-		if (IsKeyDown(KEY_DOWN))//if braking/accelerating backwards
+		if (actionArray[int(actions::BRAKE)])//if braking/accelerating backwards
 		{
 			if (gear == 1 && rpm <= 0)//if in gear 1 with negative rpm switch to reverse
 			{
@@ -382,9 +394,31 @@ public:
 			rpm -= (rpm + 500) * 0.4f;
 		}
 	}
+	
+	void updateInputs()
+	{
+		actionArray[int(actions::ACCEL)] = IsKeyDown(KEY_UP);
+		actionArray[int(actions::BRAKE)] = IsKeyDown(KEY_DOWN);
+		actionArray[int(actions::STEER)] = IsKeyDown(KEY_LEFT) - IsKeyDown(KEY_RIGHT);
+		actionArray[int(actions::RESPAWN)] = IsKeyPressed(KEY_BACKSPACE);
+		actionArray[int(actions::MENU)] = IsKeyPressed(KEY_ESCAPE);
+
+		if (IsGamepadAvailable(0))
+		{
+			actionArray[int(actions::ACCEL)] = ((GetGamepadAxisMovement(0, GAMEPAD_AXIS_RIGHT_TRIGGER) + 1.0f) / 2.0f) >= 0.20f ? 1 : 0;
+			actionArray[int(actions::BRAKE)] = ((GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_TRIGGER) + 1.0f) / 2.0f) >= 0.20f ? 1 : 0;
+			actionArray[int(actions::STEER)] = -GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_X);
+			if (fabsf(actionArray[int(actions::STEER)]) < 0.05)
+				actionArray[int(actions::STEER)] = 0;
+			actionArray[int(actions::RESPAWN)] = IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_TRIGGER_1);
+			actionArray[int(actions::MENU)] = IsGamepadButtonPressed(0, GAMEPAD_BUTTON_MIDDLE_LEFT);
+		}
+	}
 
 	void updatePhysics(Camera& camera, trackData track, state currentState)
 	{
+		updateInputs();
+
 		gearUpdate();
 		
 		displaySpeed = minSpeed[gear] + 150.0f * (rpm / 3000.0f);//calculate the display speed in km/h
@@ -400,7 +434,7 @@ public:
 
 		if (speed != 1e-10)
 		{
-			targetAngleY += speed / abs(speed) * DEG2RAD * 0.5 * (-IsKeyDown(KEY_RIGHT) + IsKeyDown(KEY_LEFT));
+			targetAngleY += speed / abs(speed) * DEG2RAD * 0.5 * actionArray[int(actions::STEER)];
 		}
 		else
 		{
@@ -413,31 +447,34 @@ public:
 
 		trnAmnt = turnAmount;
 
-		float steeringInput = -IsKeyDown(KEY_RIGHT) + IsKeyDown(KEY_LEFT);
+		float steeringInput = actionArray[int(actions::STEER)];
 
-		if (fabsf(steeringInput) > 0.0f)
-			steeringHold += 0.01f;
+		float steerSliding = 0.5f;//how big the steering to increase steering hold
+
+		if (fabsf(steeringInput) > steerSliding && speed != 1e-10)
+			steeringHold += 0.01f * (fabsf(steeringInput) - steerSliding) / (1.0f - steerSliding);//make the steering hold go from 0 to 0.01 depending on the steer value
 		else
 			steeringHold = 0.0f;
 
 		steeringHold = min(steeringHold, 1.0f);
 
-		float slideFactor = steeringHold;
-
-		lateralSpeed += speed * sinf(turnAmount) * slideFactor;
+		lateralSpeed += speed * sinf(turnAmount) * steeringHold;
 
 		//hard coded for now
 		float lateralGrip = 0.017f;//dirt? grip
 
-		lateralGrip = 0.30f;//road grip
+		//lateralGrip = 0.30f;//road grip
 
 		// Road grip reduces sideways movement
 		lateralSpeed *= 1 - lateralGrip;
 
+		if (speed == 1e-10)
+			lateralSpeed = 0;
+
 		if (abs(lateralSpeed) <= 1e-4)
 			lateralSpeed = 0;
 
-		bool isSliding = fabsf(lateralSpeed) >= 0.02f;
+		bool isSliding = fabsf(lateralSpeed) >= 0.00f;
 
 		// Forward movement
 		position = Vector3Add(position, Vector3Scale(forward, speed));
@@ -450,9 +487,6 @@ public:
 
 		if (IsKeyPressed(KEY_SPACE))
 			position = Vector3Add(position, Vector3{ 0.0f, 2.49821f, 0.0f });
-
-		if (IsKeyPressed(KEY_BACKSPACE))
-			resetCar();
 
 		updateCollision(track);
 
@@ -510,6 +544,10 @@ public:
 		else if (currentState == state::TRACK_EDIT)
 			camera.position = Vector3Add(position, Vector3Add(Vector3Scale(forward, -100), Vector3Scale(up, 75)));
 		camera.up = up;
+
+		if (actionArray[int(actions::RESPAWN)])
+			resetCar();
+
 	}
 };
 

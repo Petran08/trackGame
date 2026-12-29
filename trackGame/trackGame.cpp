@@ -235,6 +235,7 @@ void drawScreen(Camera3D camera, car aCar, trackData track, block temp, int bloc
     deb << "\nforward: " << aCar.forward.x << ' ' << aCar.forward.y << ' ' << aCar.forward.z;
     deb << "\nlateralSpeed: " << aCar.lateralSpeed;
     deb << "\nturnAmount: " << aCar.trnAmnt;
+    deb << "\nsteerValue: " << aCar.actionArray[int(actions::STEER)];
     deb << "\n\nSpeed: " << aCar.speed;
     deb << "\ndisplaySpeed: " << aCar.displaySpeed;
     deb << "\ngear: " << aCar.gear;
@@ -384,6 +385,9 @@ int main()
 
     while (!WindowShouldClose())
     {
+
+        aCar.updateInputs();
+
         if (IsKeyPressed(KEY_V))
             SetTargetFPS(5);
         if (IsKeyPressed(KEY_B))
@@ -430,7 +434,7 @@ int main()
                     }
                 }
             }
-            if (IsKeyPressed(KEY_ESCAPE))
+            if (aCar.actionArray[int(actions::MENU)])
             {
                 if (currentMenuQID > 0)
                     currentMenu = menuQueue[--currentMenuQID];
@@ -439,7 +443,7 @@ int main()
 
         if(currentState == state::TRACK_EDIT)
         {
-            if (IsKeyPressed(KEY_ESCAPE))
+            if (aCar.actionArray[int(actions::MENU)])
             {
                 currentState = state::MENU;
                 currentMenu = menuQueue[currentMenuQID];
@@ -490,7 +494,7 @@ int main()
 
         if(currentState == state::TRACK)
         {
-            if (IsKeyPressed(KEY_ESCAPE))
+            if (aCar.actionArray[int(actions::MENU)])
             {
                 currentState = state::MENU;
                 currentMenu = menuQueue[currentMenuQID];
