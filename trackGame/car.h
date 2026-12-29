@@ -132,9 +132,10 @@ public:
 		bumpFrames = 0;
 		targetAngleY = 0.0f;
 		accelCooldown = 0;
-		lateralSpeed = 0;
+		lateralSpeed = 0.0f;
 		skidmarks.clear();	
 		wasSliding = false;
+		steeringHold = 0.0f;
 	}
 	
 	/*void updateCollisionSpheresPos()
@@ -417,7 +418,7 @@ public:
 
 	void updatePhysics(Camera& camera, trackData track, state currentState)
 	{
-		updateInputs();
+		//updateInputs();
 
 		gearUpdate();
 		
