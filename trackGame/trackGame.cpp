@@ -210,16 +210,16 @@ void drawScreen(Camera3D camera, car aCar, trackData track, block temp, int bloc
 
     if(currentState == state::TRACK_EDIT)
     {
-        DrawModel(blockModels[temp.blockID], Vector3Add(temp.position, Vector3{ 0.0f, 0.2f, 0.0f }), 1.0f, Color{ 255, 255, 255, 100 });
+        DrawModelEx(blockModels[temp.blockID], Vector3Add(temp.position, Vector3{ 0.0f, 0.2f, 0.0f }), Vector3{0, 1, 0}, (float)temp.rotation, Vector3{1.0f, 1.0f, 1.0f}, Color{130, 130, 130, 100});
     }
 
     for (auto b : track.blocks)
     {
-        if(b.placed)
-            if(b.blockID > 1)
-                DrawModel(blockModels[b.blockID], b.position, 1.0f, GRAY);
+        if (b.placed)
+            if (b.blockID > 1)
+                DrawModelEx(blockModels[b.blockID], b.position, Vector3{ 0, 1, 0 }, (float)b.rotation, Vector3{ 1, 1, 1 }, DARKGRAY);
             else
-                DrawModel(blockModels[b.blockID], b.position, 1.0f, DARKGRAY);
+                DrawModelEx(blockModels[b.blockID], b.position, Vector3{ 0, 1, 0 }, (float)b.rotation, Vector3{ 1, 1, 1 }, DARKGRAY);
     }
 
     skidmarkRenderer.Draw();
@@ -386,6 +386,7 @@ int main()
     int blockId = 1;
 
     block temp(Vector3{ 0, 0 , 0 }, 0, blockId, blockModels[blockId]);
+    int rotation = 0;
 
     while (!WindowShouldClose())
     {
@@ -465,9 +466,17 @@ int main()
             float yMove = 2.5 * (IsKeyPressed(KEY_R) - IsKeyPressed(KEY_F));
             int zMove = 10 * (IsKeyPressed(KEY_D) - IsKeyPressed(KEY_A));
 
+            if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
+            {
+                rotation += 90;
+                if (rotation == 360)
+                    rotation = 0;
+            }
+
             temp.position.x += xMove;
             temp.position.y += yMove;
             temp.position.z += zMove;
+            temp.rotation = rotation;
 
             if (temp.position.x < 0)
                 temp.position.x = 0;

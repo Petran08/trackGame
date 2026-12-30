@@ -133,6 +133,8 @@ public:
 		wasSliding = false;
 		steeringHold = 0.0f;
 		skidmarkRenderer.Clear();
+		lateraldecelFactor = 0.0f;
+		slidingDecel = 0.0f;
 	}
 	
 	/*void updateCollisionSpheresPos()
@@ -189,7 +191,10 @@ public:
 			{
 				float distToBlock = Vector3DistanceSqr(position, b.position);
 
-				Matrix transform = MatrixTranslate(b.position.x, b.position.y, b.position.z);
+				Matrix rotation = MatrixRotateY(DEG2RAD * b.rotation);
+				Matrix translation = MatrixTranslate(b.position.x, b.position.y, b.position.z);
+
+				Matrix transform = MatrixMultiply(rotation, translation);
 
 				bool hit = CheckCollisionSphereMesh(sp.center, sp.radius, sp.collisionRadius, position, b.blockModel.meshes[0], transform, normalT, pushDistT, pushN);
 
@@ -336,7 +341,7 @@ public:
 		{
 			if (gear == 0)//if pressing forward in reverse gear, apply a quick accel to get fast in 1st gear
 				rpm += rpmAccel[1] * 3;
-			else if (accelCooldown == 0)//if in 1st - 7th gear, and no accel cooldown
+			else if (accelCooldown == 0 && fallFramesCounter == 0)//if in 1st - 7th gear, and no accel cooldown
 			{
 				if (gear > 5 && targetAngleY != angle.y)//when in 6th or 7th gear and steering
 					rpm += rpmAccel[gear] * 2;//apply an acceleration boost, to make driving at high speed less press forward and a bit more risky
@@ -365,7 +370,7 @@ public:
 			{
 				gear = 0;
 			}
-			if (gear == 0 && rpm > -3000.0f)//if in reverse and slower than 150 backwards speed(-3000 rpm) accelerate backwards
+			if (gear == 0 && rpm > -3000.0f && fallFramesCounter == 0)//if in reverse and slower than 150 backwards speed(-3000 rpm) accelerate backwards
 				rpm += rpmAccel[gear];
 			else if (gear != 0)//if not in reverse and braking, decelerate faster than the backwards acceleration
 				rpm += rpmAccel[0] * 2.9f;
@@ -463,7 +468,7 @@ public:
 		//hard coded for now
 		float lateralGrip = 0.017f;//dirt? grip
 
-		//lateralGrip = 0.50f;//road grip
+		lateralGrip = 0.50f;//road grip
 		
 		if (fabsf(lateralSpeed) >= 0.02)
 			slidingDecel = lateraldecelFactor * lateralGrip * rpmAccel[gear] * 100;
@@ -497,7 +502,10 @@ public:
 		bool isSliding = fabsf(lateralSpeed) >= 0.00f;
 
 		// Forward movement
-		position = Vector3Add(position, Vector3Scale(forward, speed));
+		if(fallFramesCounter == 0)
+			position = Vector3Add(position, Vector3Scale(forward, speed));
+		else
+			position = Vector3Add(position, Vector3Scale(Vector3{forward.x, 0.0f, forward.z}, speed));
 
 		// Sideways movement
 		position = Vector3Add(position, Vector3Scale(right, lateralSpeed));
