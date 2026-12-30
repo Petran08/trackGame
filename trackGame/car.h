@@ -7,6 +7,7 @@
 #include "physics.h"
 #include "trackData.h"
 #include <vector>
+#include "skidmark.h"
 
 enum class actions {
 	ACCEL,
@@ -21,13 +22,6 @@ enum class state {
 	MENU,
 	TRACK_EDIT,
 	TRACK
-};
-
-struct Skidmark
-{
-	Vector3 start;
-	Vector3 end;
-	Color color;
 };
 
 struct Sphere {
@@ -53,6 +47,7 @@ public:
 	Vector3 up = { 0.0f, 1.0f, 0.0f }, right = { 0.0f, 0.0f, 1.0f }, forward = {1.0f, 0.0f, 0.0f};
 	float lateralSpeed = 0.0f;
 	float steeringHold = 0.0f;
+	float lateraldecelFactor = 0.0f;
 	
 	Vector3 targetNormal = Vector3Zero();
 	int bumpFrames = 0;
@@ -68,6 +63,7 @@ public:
 	int accelCooldown = 0;//cooldown for accelerating after gear change
 	float rpmAccel[8] = {-3.5f, 10.0f, 6.0f, 4.0f, 2.5f, 1.0f, 0.8f, 0.6f};//R 1 2 3 4 5 6 7
 	float minSpeed[8] = { 0.0f, 0.0f, 150.0f, 300.0f, 450.0f, 600.0f, 750.0f, 900.0f };//R 1 2 3 4 5 6 7
+	float slidingDecel = 0.0f;//how much to slow down, depends on lateral speed, measured in rpm
 	
 	std::vector<Skidmark> skidmarks;
 
@@ -103,7 +99,7 @@ public:
 		collisionSpheres.push_back(temp);
 	}
 
-	void resetCar()
+	void resetCar(SkidmarkRenderer& skidmarkRenderer)
 	{
 		position = Vector3{ 0.0f, 3.0f, 0.0f };
 		angle = Vector3Zero();
@@ -136,6 +132,7 @@ public:
 		skidmarks.clear();	
 		wasSliding = false;
 		steeringHold = 0.0f;
+		skidmarkRenderer.Clear();
 	}
 	
 	/*void updateCollisionSpheresPos()
@@ -416,7 +413,7 @@ public:
 		}
 	}
 
-	void updatePhysics(Camera& camera, trackData track, state currentState)
+	void updatePhysics(Camera& camera, trackData track, state currentState, SkidmarkRenderer& skidmarkRenderer)
 	{
 		//updateInputs();
 
@@ -461,19 +458,41 @@ public:
 
 		lateralSpeed += speed * sinf(turnAmount) * steeringHold;
 
+		lateraldecelFactor += 2 * sinf(turnAmount) * steeringHold;
+
 		//hard coded for now
 		float lateralGrip = 0.017f;//dirt? grip
 
-		//lateralGrip = 0.30f;//road grip
+		//lateralGrip = 0.50f;//road grip
+		
+		if (fabsf(lateralSpeed) >= 0.02)
+			slidingDecel = lateraldecelFactor * lateralGrip * rpmAccel[gear] * 100;
+		else
+			slidingDecel = 0.0f;
+		if (accelCooldown == 0)
+		{
+			if(rpm > 0)
+				rpm -= fabsf(slidingDecel);
+			else
+				rpm += fabsf(slidingDecel);
+		}
+
+		if (rpm < 1000 && gear == 1 && fabsf(lateralSpeed) >= 0.001 && actionArray[int(actions::ACCEL)])
+			rpm = 1000;
 
 		// Road grip reduces sideways movement
 		lateralSpeed *= 1 - lateralGrip;
 
+		lateraldecelFactor *= 1 - lateralGrip;
+
 		if (speed == 1e-10)
 			lateralSpeed = 0;
 
-		if (abs(lateralSpeed) <= 1e-4)
+		if (fabsf(lateralSpeed) <= 1e-4)
 			lateralSpeed = 0;
+
+		if (fabsf(lateraldecelFactor) <= 1e-6)
+			lateraldecelFactor = 0;
 
 		bool isSliding = fabsf(lateralSpeed) >= 0.00f;
 
@@ -520,12 +539,26 @@ public:
 			if (wasSliding && fallFramesCounter == 0)
 			{
 				// Rear tires
-				skidmarks.push_back({ previousLeft, leftWheel, DARKGRAY });
-				skidmarks.push_back({ previousRight, rightWheel, DARKGRAY });
+				Skidmark mark = { previousLeft, leftWheel, DARKGRAY, up };
+
+				skidmarks.push_back(mark);
+				skidmarkRenderer.Add(mark);
+
+				Skidmark mark2 = { previousRight, rightWheel, DARKGRAY, up };
+
+				skidmarks.push_back(mark2);
+				skidmarkRenderer.Add(mark2);
 
 				// Front tires
-				skidmarks.push_back({ previousFrontLeft, frontLeft, GRAY });
-				skidmarks.push_back({ previousFrontRight, frontRight, GRAY });
+				Skidmark mark3 = { previousFrontLeft, frontLeft, GRAY, up };
+
+				skidmarks.push_back(mark3);
+				skidmarkRenderer.Add(mark3);
+
+				Skidmark mark4 = { previousFrontRight, frontRight, GRAY, up };
+
+				skidmarks.push_back(mark4);
+				skidmarkRenderer.Add(mark4);
 			}
 
 			previousLeft = leftWheel;
@@ -547,7 +580,7 @@ public:
 		camera.up = up;
 
 		if (actionArray[int(actions::RESPAWN)])
-			resetCar();
+			resetCar(skidmarkRenderer);
 
 	}
 };

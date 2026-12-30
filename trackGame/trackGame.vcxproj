@@ -131,6 +131,7 @@
     <ClCompile Include="car.cpp" />
     <ClCompile Include="menu.cpp" />
     <ClCompile Include="physics.cpp" />
+    <ClCompile Include="skidmark.cpp" />
     <ClCompile Include="trackData.cpp" />
     <ClCompile Include="trackGame.cpp" />
   </ItemGroup>
@@ -139,6 +140,7 @@
     <ClInclude Include="car.h" />
     <ClInclude Include="menu.h" />
     <ClInclude Include="physics.h" />
+    <ClInclude Include="skidmark.h" />
     <ClInclude Include="trackData.h" />
   </ItemGroup>
   <ItemGroup>

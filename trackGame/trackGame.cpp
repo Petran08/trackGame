@@ -6,6 +6,7 @@
 #include "trackData.h"
 #include "block.h"
 #include "menu.h"
+#include "skidmark.h"
 
 using namespace std;
 
@@ -16,6 +17,8 @@ unsigned short int currentMenuQID = 0;//holds the currentMenu queueID
 state currentState = state::MENU;
 
 Model blockModels[10];
+
+Texture2D skids;
 
 unsigned char trackGrid[200][20][200] = { 0 };//the grid for the track using 1 byte per grid(goes from 0-255, 255 diferent blocks with 0 as empty) 
 int gridLookup[200][20][200] = { -1 };//to quickly access the blocks in trackData.blocks
@@ -177,7 +180,7 @@ void drawSpeedGear(car aCar)
         DrawTextEx(jadrien, sp.str().c_str(), Vector2{ 73, 12 } + ind - Vector2{ 49, 0 }, 110, 1, WHITE);
 }
 
-void drawScreen(Camera3D camera, car aCar, trackData track, block temp, int blockId)
+void drawScreen(Camera3D camera, car aCar, trackData track, block temp, int blockId, SkidmarkRenderer& skidmarkRenderer)
 {
     stringstream deb;
 
@@ -214,15 +217,12 @@ void drawScreen(Camera3D camera, car aCar, trackData track, block temp, int bloc
     {
         if(b.placed)
             if(b.blockID > 1)
-                DrawModel(blockModels[b.blockID], b.position, 1.0f, RED);
+                DrawModel(blockModels[b.blockID], b.position, 1.0f, GRAY);
             else
-                DrawModel(blockModels[b.blockID], b.position, 1.0f, WHITE);
+                DrawModel(blockModels[b.blockID], b.position, 1.0f, DARKGRAY);
     }
 
-    for (const Skidmark& mark : aCar.skidmarks)
-    {
-        DrawLine3D(mark.start, mark.end, mark.color);
-    }
+    skidmarkRenderer.Draw();
 
     EndMode3D();
 
@@ -240,6 +240,7 @@ void drawScreen(Camera3D camera, car aCar, trackData track, block temp, int bloc
     deb << "\ndisplaySpeed: " << aCar.displaySpeed;
     deb << "\ngear: " << aCar.gear;
     deb << "\nrpm: " << aCar.rpm;
+    deb << "\nslidingDecel: " << aCar.slidingDecel;
     deb << "\nfalling: " << aCar.falling;
     deb << "\nfallFramesCounter: " << aCar.fallFramesCounter;
     deb << "\npushDists: " << aCar.collisionSpheres[0].pushDist << " " << aCar.collisionSpheres[1].pushDist << " " << aCar.collisionSpheres[2].pushDist << " " << aCar.collisionSpheres[3].pushDist;
@@ -359,6 +360,9 @@ int main()
     blockModels[3] = LoadModel("roadBlockHill.glb");
     blockModels[4] = LoadModel("roadBlockSmallHtoS.glb");
 
+    skids = LoadTexture("test_skidmarks.png");
+    SkidmarkRenderer skidmarkRenderer;
+    skidmarkRenderer.Init(skids);
 
     aCar.model = LoadModel("carModelB.glb");
 
@@ -488,8 +492,8 @@ int main()
                 }
             }
 
-            aCar.updatePhysics(camera, track, currentState);
-            drawScreen(camera, aCar, track, temp, blockId);
+            aCar.updatePhysics(camera, track, currentState, skidmarkRenderer);
+            drawScreen(camera, aCar, track, temp, blockId, skidmarkRenderer);
         }
 
         if(currentState == state::TRACK)
@@ -500,11 +504,14 @@ int main()
                 currentMenu = menuQueue[currentMenuQID];
             }
 
-            aCar.updatePhysics(camera, track, currentState);
-            drawScreen(camera, aCar, track, temp, blockId);
+            aCar.updatePhysics(camera, track, currentState, skidmarkRenderer);
+            drawScreen(camera, aCar, track, temp, blockId, skidmarkRenderer);
         }
 
     }
+
+    skidmarkRenderer.Unload();
+    UnloadTexture(skids);
 
 }
 
