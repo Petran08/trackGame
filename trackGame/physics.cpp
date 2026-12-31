@@ -55,7 +55,8 @@ bool CheckCollisionSphereMesh(Vector3 center, float radius, float colRadius, Vec
 				{
 					normals = normal;
 					maxHeight = triangleHeight;
-					pushDist = radius - Vector3Distance(center, closestPoint);
+					//pushDist = radius - Vector3Distance(center, closestPoint);
+					pushDist = radius - distancePointPlane(center, a, b, c);
 					pushNormal = Vector3Subtract(center, closestPoint);
 					if (Vector3LengthSqr(pushDirection) > 0.000001f)
 						pushNormal = Vector3Normalize(pushNormal);
@@ -100,7 +101,8 @@ bool CheckCollisionSphereMesh(Vector3 center, float radius, float colRadius, Vec
 				{
 					normals = normal;
 					maxHeight = triangleHeight;
-					pushDist = radius - Vector3Distance(center, closestPoint);
+					//pushDist = radius - Vector3Distance(center, closestPoint);
+					pushDist = radius - distancePointPlane(center, a, b, c);
 					pushNormal = Vector3Subtract(center, closestPoint);
 					if (Vector3LengthSqr(pushDirection) > 0.000001f)
 						pushNormal = Vector3Normalize(pushNormal);
@@ -213,4 +215,23 @@ float SignedAngle(Vector3 a, Vector3 b, Vector3 axis)
 	float sign = Vector3DotProduct(cross, axis) >= 0.0f ? 1.0f : -1.0f;
 
 	return angle * sign;
+}
+
+float distancePointPlane(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
+{
+	Vector3 ab = Vector3Subtract(b, a);
+	Vector3 ac = Vector3Subtract(c, a);
+
+	Vector3 normal = Vector3CrossProduct(ab, ac);
+
+	float numerator = fabsf(
+		Vector3DotProduct(normal, Vector3Subtract(p, a))
+	);
+
+	float denominator = Vector3Length(normal);
+
+	if (denominator < 0.000001f)
+		return 0.0f; // Degenerate plane
+
+	return numerator / denominator;
 }

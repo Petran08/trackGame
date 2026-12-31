@@ -8,3 +8,4 @@ Vector3 triangleNormal(Vector3 p1, Vector3 p2, Vector3 p3);
 bool VectorsFaceSameDirection(Vector3 a, Vector3 b, float maxAngleDeg);
 Vector3 ProjectVectorOntoPlane(Vector3 v, Vector3 normal);
 float SignedAngle(Vector3 a, Vector3 b, Vector3 axis);
+float distancePointPlane(Vector3 p, Vector3 a, Vector3 b, Vector3 c);

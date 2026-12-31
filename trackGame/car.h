@@ -236,7 +236,7 @@ public:
 				if (pushDist > maxPushDist)
 				{
 					maxPushDist = pushDist;
-					pushNormal = pushN;
+					pushNormal = normal;
 				}
 			}
 			collisionSpheres[i].pushDist = pushDist;
@@ -437,7 +437,8 @@ public:
 
 		if (speed != 1e-10)
 		{
-			targetAngleY += speed / abs(speed) * DEG2RAD * 0.5 * actionArray[int(actions::STEER)];
+			if(fallFramesCounter == 0)
+				targetAngleY += speed / abs(speed) * DEG2RAD * 0.5 * actionArray[int(actions::STEER)];
 		}
 		else
 		{
@@ -468,7 +469,7 @@ public:
 		//hard coded for now
 		float lateralGrip = 0.017f;//dirt? grip
 
-		lateralGrip = 0.50f;//road grip
+		//lateralGrip = 0.50f;//road grip
 		
 		if (fabsf(lateralSpeed) >= 0.02)
 			slidingDecel = lateraldecelFactor * lateralGrip * rpmAccel[gear] * 100;
@@ -482,7 +483,7 @@ public:
 				rpm += fabsf(slidingDecel);
 		}
 
-		if (rpm < 1000 && gear == 1 && fabsf(lateralSpeed) >= 0.001 && actionArray[int(actions::ACCEL)])
+		if (rpm > 900 && rpm < 1000 && gear == 1 && fabsf(lateralSpeed) >= 0.001 && actionArray[int(actions::ACCEL)])
 			rpm = 1000;
 
 		// Road grip reduces sideways movement
@@ -499,13 +500,15 @@ public:
 		if (fabsf(lateraldecelFactor) <= 1e-6)
 			lateraldecelFactor = 0;
 
-		bool isSliding = fabsf(lateralSpeed) >= 0.00f;
+		bool isSliding = fabsf(lateralSpeed) >= 0.02f;
 
 		// Forward movement
 		if(fallFramesCounter == 0)
 			position = Vector3Add(position, Vector3Scale(forward, speed));
+		else if(forward.y < 0)
+			position = Vector3Add(position, Vector3Scale(Vector3{forward.x, 0.0, forward.z}, speed));
 		else
-			position = Vector3Add(position, Vector3Scale(Vector3{forward.x, 0.0f, forward.z}, speed));
+			position = Vector3Add(position, Vector3Scale(forward, speed));
 
 		// Sideways movement
 		position = Vector3Add(position, Vector3Scale(right, lateralSpeed));
@@ -514,7 +517,7 @@ public:
 			position = Vector3Add(position, { 0.0f, -0.1f, 0.0f });//hard coded gravity for now, will update when organizing the code
 
 		if (IsKeyPressed(KEY_SPACE))
-			position = Vector3Add(position, Vector3{ 0.0f, 2.49821f, 0.0f });
+			position = Vector3Add(position, Vector3{ 0.0f, 2.5f, 0.0f });
 
 		updateCollision(track);
 
